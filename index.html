@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RecompFit — ตัวช่วยคำนวณแคลอรี่ & สร้างกล้ามเนื้อ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #f8fafc; }
+    .ring-transition { transition: stroke-dashoffset 0.5s ease-in-out, stroke 0.3s ease; }
+  </style>
+</head>
+<body class="text-slate-800 pb-20">
+
+  <!-- Header / Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          RF
+        </div>
+        <div>
+          <h1 class="font-bold text-slate-900 leading-tight">RecompFit</h1>
+          <p class="text-xs text-slate-500">เป้าหมาย: 51–52 กก. • สร้างกล้าม & ลดไขมัน</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div id="userBadge" class="hidden items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="userEmailDisplay" class="font-medium text-slate-700 max-w-[110px] truncate"></span>
+          <button onclick="logoutUser()" class="text-rose-500 hover:underline ml-1">ออก</button>
+        </div>
+        <button id="loginBtn" onclick="openModal('authModal')" class="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition">
+          เข้าสู่ระบบ
+        </button>
+        <button onclick="openSettings()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition" title="ตั้งค่าเป้าหมาย">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Date Selector & Navigation Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+      <div class="flex items-center gap-2">
+        <button onclick="changeDate(-1)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600">◀</button>
+        <input type="date" id="datePicker" onchange="onDateChange()" class="text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-emerald-500" />
+        <button onclick="changeDate(1)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600">▶</button>
+        <button onclick="setToday()" class="text-xs text-emerald-600 font-medium hover:underline px-1">วันนี้</button>
+      </div>
+
+      <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-medium">
+        <button id="tabTrackerBtn" onclick="switchTab('tracker')" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition">บันทึกอาหาร</button>
+        <button id="tabHistoryBtn" onclick="switchTab('history')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">ประวัติ & เวท</button>
+      </div>
+    </div>
+
+    <!-- TRACKER TAB -->
+    <div id="trackerTab" class="space-y-5">
+
+      <!-- Calorie & Macro Dashboard -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <!-- Ring Progress -->
+          <div class="md:col-span-5 flex flex-col items-center justify-center relative">
+            <svg class="w-44 h-44 transform -rotate-90">
+              <circle cx="88" cy="88" r="74" stroke="#e2e8f0" stroke-width="14" fill="transparent" />
+              <circle id="calRing" cx="88" cy="88" r="74" stroke="#10b981" stroke-width="14" fill="transparent"
+                stroke-dasharray="464.95" stroke-dashoffset="464.95" stroke-linecap="round" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="calRemainingLabel" class="text-xs text-slate-500">คงเหลือวันนี้</span>
+              <span id="calRemainingValue" class="text-3xl font-bold text-slate-900">1,833</span>
+              <span class="text-xs text-slate-400">จาก <span id="calTargetDisplay">1,833</span> kcal</span>
+            </div>
+          </div>
+
+          <!-- Macros & Summary -->
+          <div class="md:col-span-7 space-y-4">
+            <div class="flex justify-between text-sm border-b border-slate-100 pb-2">
+              <div>
+                <p class="text-slate-400 text-xs">กินไปแล้ว</p>
+                <p class="font-bold text-lg text-slate-800"><span id="calConsumed">0</span> <span class="text-xs font-normal text-slate-500">kcal</span></p>
+              </div>
+              <div class="text-right">
+                <p class="text-slate-400 text-xs">เป้าหมาย TDEE</p>
+                <p class="font-bold text-lg text-emerald-600"><span id="calGoalSummary">1,833</span> <span class="text-xs font-normal text-slate-500">kcal</span></p>
+              </div>
+            </div>
+
+            <!-- Protein -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-blue-600">โปรตีน (สร้างกล้ามเนื้อ)</span>
+                <span class="text-slate-600"><span id="proVal">0</span> / <span id="proTarget">100</span> g</span>
+              </div>
+              <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                <div id="proBar" class="bg-blue-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Carbs -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-amber-600">คาร์โบไฮเดรต (แรงยกเวท)</span>
+                <span class="text-slate-600"><span id="carbVal">0</span> / <span id="carbTarget">210</span> g</span>
+              </div>
+              <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                <div id="carbBar" class="bg-amber-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Fat -->
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-rose-500">ไขมันดี (ฮอร์โมน)</span>
+                <span class="text-slate-600"><span id="fatVal">0</span> / <span id="fatTarget">55</span> g</span>
+              </div>
+              <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                <div id="fatBar" class="bg-rose-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Add Menu (Custom 6 items) -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-800">เมนูด่วนประจำ (กดเพิ่มทันที)</h2>
+          <select id="quickMealSelect" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1 bg-slate-50 text-slate-700">
+            <option value="meal1">มื้อที่ 1 (เช้า/มื้อแรก)</option>
+            <option value="meal2">มื้อที่ 2 (เย็น/มื้อหลัก)</option>
+            <option value="snack">ของว่าง</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button onclick="quickAdd('ไข่ดาว (1 ฟอง)', 110, 6, 0.5, 9)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition">
+            <div class="text-xs font-semibold text-slate-800">🍳 ไข่ดาว (1 ฟอง)</div>
+            <div class="text-[11px] text-slate-500">110 kcal • P 6g</div>
+          </button>
+          <button onclick="quickAdd('ไข่ต้ม (1 ฟอง)', 75, 6.3, 0.6, 5)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition">
+            <div class="text-xs font-semibold text-slate-800">🥚 ไข่ต้ม (1 ฟอง)</div>
+            <div class="text-[11px] text-slate-500">75 kcal • P 6.3g</div>
+          </button>
+          <button onclick="quickAdd('ขนมปัง (1 แผ่น)', 70, 2.5, 13, 1)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition">
+            <div class="text-xs font-semibold text-slate-800">🍞 ขนมปัง (1 แผ่น)</div>
+            <div class="text-[11px] text-slate-500">70 kcal • P 2.5g</div>
+          </button>
+          <button onclick="quickAdd('นมจืด (1 กล่อง 200ml)', 130, 6.5, 9.5, 7)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition">
+            <div class="text-xs font-semibold text-slate-800">🥛 นมจืด (200ml)</div>
+            <div class="text-[11px] text-slate-500">130 kcal • P 6.5g</div>
+          </button>
+          <button onclick="quickAdd('อกไก่ (100 กรัม)', 165, 31, 0, 3.6)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition">
+            <div class="text-xs font-semibold text-slate-800">🍗 อกไก่ (100g)</div>
+            <div class="text-[11px] text-slate-500">165 kcal • P 31g</div>
+          </button>
+          <button onclick="quickAdd('เนื้อหมูไม่ติดมัน (100 กรัม)', 145, 22, 0, 6)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 transition">
+            <div class="text-xs font-semibold text-slate-800">🥩 เนื้อหมู (100g)</div>
+            <div class="text-[11px] text-slate-500">145 kcal • P 22g</div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Manual / AI Food Entry Form -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-800">เพิ่มรายการอาหาร / คำนวณแคลอัตโนมัติ</h2>
+          <span class="text-[11px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">พิมพ์ชื่ออาหารแล้วกดประเมินได้เลย</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <div class="sm:col-span-4">
+            <select id="mealType" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:outline-none focus:border-emerald-500">
+              <option value="meal1">มื้อที่ 1 (เช้า/มื้อแรก)</option>
+              <option value="meal2">มื้อที่ 2 (เย็น/มื้อหลัก)</option>
+              <option value="snack">ของว่าง</option>
+            </select>
+          </div>
+          <div class="sm:col-span-8 flex gap-2">
+            <input type="text" id="foodName" placeholder="เช่น ข้าวผัดกะเพราไก่ไข่ดาว, ก๋วยเตี๋ยว..." class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+            <button type="button" onclick="estimateFood()" class="shrink-0 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-xs font-medium px-3 py-2 rounded-xl transition">
+              ประเมินแคล
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">แคลอรี่ (kcal)*</label>
+            <input type="number" id="foodCal" placeholder="0" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-blue-600 mb-1">โปรตีน (g)</label>
+            <input type="number" step="0.1" id="foodPro" placeholder="0" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-amber-600 mb-1">คาร์บ (g)</label>
+            <input type="number" step="0.1" id="foodCarb" placeholder="0" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-rose-500 mb-1">ไขมัน (g)</label>
+            <input type="number" step="0.1" id="foodFat" placeholder="0" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:border-rose-500" />
+          </div>
+        </div>
+
+        <button onclick="addFoodItem()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm py-2.5 rounded-xl shadow-sm transition">
+          + บันทึกรายการอาหาร
+        </button>
+      </section>
+
+      <!-- Meal Logs List (3 Sections) -->
+      <section class="space-y-3" id="mealListContainer">
+        <!-- Rendered by JS -->
+      </section>
+
+    </div>
+
+    <!-- HISTORY & WORKOUT TAB -->
+    <div id="historyTab" class="hidden space-y-5">
+
+      <!-- Weight & Workout Check-in -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <h2 class="text-sm font-semibold text-slate-800">บันทึกน้ำหนัก & ตารางเวทประจำวัน (<span id="workoutDateLabel"></span>)</h2>
+
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">น้ำหนักตัววันนี้ (กก.)</label>
+            <input type="number" step="0.1" id="weightInput" placeholder="เช่น 51.4" class="w-36 text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <button onclick="saveDailyMeta()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-xl transition">
+            บันทึกน้ำหนัก
+          </button>
+        </div>
+
+        <div>
+          <p class="text-xs text-slate-500 mb-2">ส่วนที่ออกกำลังกายวันนี้ (ติ๊กเลือกได้มากกว่า 1):</p>
+          <div class="flex flex-wrap gap-2" id="workoutTags">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 7-Day History -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-800">ประวัติย้อนหลัง 7 วัน</h2>
+          <button onclick="exportData()" class="text-xs text-emerald-600 hover:underline font-medium">ดาวน์โหลดไฟล์สำรอง (.json)</button>
+        </div>
+        <div id="historyList" class="divide-y divide-slate-100 text-sm">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-slate-800">ตั้งค่าเป้าหมายรายวัน</h3>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">เป้าหมายแคลอรี่ต่อวัน (TDEE)</label>
+          <input type="number" id="setCal" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs text-blue-600 mb-1">โปรตีน (g)</label>
+            <input type="number" id="setPro" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-amber-600 mb-1">คาร์บ (g)</label>
+            <input type="number" id="setCarb" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs text-rose-500 mb-1">ไขมัน (g)</label>
+            <input type="number" id="setFat" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+      </div>
+      <button onclick="saveSettings()" class="w-full bg-emerald-600 text-white py-2.5 rounded-xl font-medium text-sm hover:bg-emerald-700">
+        บันทึกการตั้งค่า
+      </button>
+    </div>
+  </div>
+
+  <!-- Auth / Account Modal -->
+  <div id="authModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-slate-800">เข้าสู่ระบบ / บัญชีผู้ใช้</h3>
+        <button onclick="closeModal('authModal')" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">ล็อกอินด้วยอีเมลหรือชื่อผู้ใช้เพื่อผูกข้อมูลบันทึกประจำวันในเบราว์เซอร์นี้</p>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">อีเมล หรือ ชื่อเล่น</label>
+          <input type="text" id="authEmailInput" placeholder="เช่น myfit@email.com" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+        </div>
+      </div>
+      <button onclick="loginUser()" class="w-full bg-slate-900 text-white py-2.5 rounded-xl font-medium text-sm hover:bg-slate-800">
+        เข้าสู่ระบบ
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Default State
+    const DEFAULT_GOALS = { cal: 1833, pro: 100, carb: 210, fat: 55 };
+    const WORKOUT_OPTIONS = ['ขา & ก้น (Legs/Glutes)', 'หลัง (Back)', 'อก (Chest)', 'ไหล่ (Shoulders)', 'Full Body', 'คาร์ดิโอ / พัก'];
+    const MEAL_LABELS = {
+      meal1: 'มื้อที่ 1 (เช้า/มื้อแรก)',
+      meal2: 'มื้อที่ 2 (เย็น/มื้อหลัก)',
+      snack: 'ของว่าง'
+    };
+
+    // Thai Food Database for Quick Estimation
+    const THAI_FOOD_DB = [
+      { keys: ['กะเพราไก่', 'กระเพราไก่'], cal: 480, pro: 28, carb: 58, fat: 14 },
+      { keys: ['กะเพราหมู', 'กระเพราหมู'], cal: 550, pro: 22, carb: 58, fat: 24 },
+      { keys: ['ข้าวมันไก่'], cal: 590, pro: 26, carb: 68, fat: 23 },
+      { keys: ['ข้าวขาหมู'], cal: 690, pro: 27, carb: 72, fat: 32 },
+      { keys: ['ข้าวหมูแดง'], cal: 540, pro: 24, carb: 74, fat: 15 },
+      { keys: ['ข้าวผัด'], cal: 520, pro: 18, carb: 68, fat: 19 },
+      { keys: ['ข้าวสวย', 'ข้าวเปล่า'], cal: 130, pro: 2.5, carb: 28, fat: 0.3 },
+      { keys: ['ก๋วยเตี๋ยว', 'บะหมี่', 'เส้นเล็ก', 'เส้นหมี่'], cal: 350, pro: 20, carb: 48, fat: 8 },
+      { keys: ['ส้มตำ'], cal: 120, pro: 4, carb: 22, fat: 2 },
+      { keys: ['ไก่ย่าง'], cal: 220, pro: 28, carb: 2, fat: 11 },
+      { keys: ['ลาบหมู', 'น้ำตกหมู'], cal: 240, pro: 22, carb: 6, fat: 14 },
+      { keys: ['สุกี้'], cal: 320, pro: 24, carb: 38, fat: 7 },
+      { keys: ['โจ๊ก'], cal: 250, pro: 14, carb: 38, fat: 4 },
+      { keys: ['ไข่เจียว'], cal: 240, pro: 13, carb: 2, fat: 20 },
+      { keys: ['เวย์', 'whey'], cal: 120, pro: 24, carb: 3, fat: 1.5 },
+      { keys: ['ชาไทย', 'ชานม', 'กาแฟเย็น', 'ลาเต้'], cal: 260, pro: 4, carb: 38, fat: 10 },
+      { keys: ['อเมริกาโน่'], cal: 15, pro: 0, carb: 3, fat: 0 },
+      { keys: ['กล้วยหอม'], cal: 105, pro: 1.3, carb: 27, fat: 0.4 },
+      { keys: ['แอปเปิ้ล'], cal: 80, pro: 0.4, carb: 21, fat: 0.3 }
+    ];
+
+    let currentDate = new Date().toISOString().split('T')[0];
+    let currentUser = localStorage.getItem('recomp_user') || 'guest';
+
+    function getStorageKey() {
+      return `recomp_data_${currentUser}`;
+    }
+
+    function loadData() {
+      const raw = localStorage.getItem(getStorageKey());
+      if (!raw) {
+        return { goals: { ...DEFAULT_GOALS }, logs: {} };
+      }
+      return JSON.parse(raw);
+    }
+
+    function saveData(data) {
+      localStorage.setItem(getStorageKey(), JSON.stringify(data));
+    }
+
+    function getDayLog(data, dateStr) {
+      if (!data.logs[dateStr]) {
+        data.logs[dateStr] = { foods: [], weight: '', workouts: [] };
+      }
+      return data.logs[dateStr];
+    }
+
+    // Initialization
+    function init() {
+      document.getElementById('datePicker').value = currentDate;
+      updateUserUI();
+      renderAll();
+    }
+
+    function updateUserUI() {
+      const badge = document.getElementById('userBadge');
+      const loginBtn = document.getElementById('loginBtn');
+      if (currentUser && currentUser !== 'guest') {
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+        document.getElementById('userEmailDisplay').textContent = currentUser;
+        loginBtn.classList.add('hidden');
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+        loginBtn.classList.remove('hidden');
+      }
+    }
+
+    function loginUser() {
+      const val = document.getElementById('authEmailInput').value.trim();
+      if (!val) return alert('กรุณากรอกอีเมลหรือชื่อผู้ใช้');
+      currentUser = val;
+      localStorage.setItem('recomp_user', currentUser);
+      updateUserUI();
+      closeModal('authModal');
+      renderAll();
+    }
+
+    function logoutUser() {
+      currentUser = 'guest';
+      localStorage.setItem('recomp_user', 'guest');
+      updateUserUI();
+      renderAll();
+    }
+
+    function onDateChange() {
+      currentDate = document.getElementById('datePicker').value;
+      renderAll();
+    }
+
+    function changeDate(offset) {
+      const d = new Date(currentDate);
+      d.setDate(d.getDate() + offset);
+      currentDate = d.toISOString().split('T')[0];
+      document.getElementById('datePicker').value = currentDate;
+      renderAll();
+    }
+
+    function setToday() {
+      currentDate = new Date().toISOString().split('T')[0];
+      document.getElementById('datePicker').value = currentDate;
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      const trackerTab = document.getElementById('trackerTab');
+      const historyTab = document.getElementById('historyTab');
+      const btnT = document.getElementById('tabTrackerBtn');
+      const btnH = document.getElementById('tabHistoryBtn');
+
+      if (tab === 'tracker') {
+        trackerTab.classList.remove('hidden');
+        historyTab.classList.add('hidden');
+        btnT.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        btnH.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      } else {
+        trackerTab.classList.add('hidden');
+        historyTab.classList.remove('hidden');
+        btnH.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        btnT.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        renderHistoryAndWorkout();
+      }
+    }
+
+    function quickAdd(name, cal, pro, carb, fat) {
+      const meal = document.getElementById('quickMealSelect').value;
+      const data = loadData();
+      const day = getDayLog(data, currentDate);
+      day.foods.push({ id: Date.now(), meal, name, cal, pro, carb, fat });
+      saveData(data);
+      renderAll();
+    }
+
+    function estimateFood() {
+      const name = document.getElementById('foodName').value.trim().toLowerCase();
+      if (!name) return alert('พิมพ์ชื่ออาหารก่อนกดประเมินนะครับ');
+
+      const found = THAI_FOOD_DB.find(item => item.keys.some(k => name.includes(k)));
+      if (found) {
+        document.getElementById('foodCal').value = found.cal;
+        document.getElementById('foodPro').value = found.pro;
+        document.getElementById('foodCarb').value = found.carb;
+        document.getElementById('foodFat').value = found.fat;
+      } else {
+        alert('ยังไม่พบเมนูนี้ในฐานข้อมูลด่วน สามารถกรอกตัวเลขแคลอรี่และสารอาหารด้านล่างเองได้เลยครับ');
+      }
+    }
+
+    function addFoodItem() {
+      const meal = document.getElementById('mealType').value;
+      const name = document.getElementById('foodName').value.trim();
+      const cal = parseFloat(document.getElementById('foodCal').value) || 0;
+      const pro = parseFloat(document.getElementById('foodPro').value) || 0;
+      const carb = parseFloat(document.getElementById('foodCarb').value) || 0;
+      const fat = parseFloat(document.getElementById('foodFat').value) || 0;
+
+      if (!name || cal <= 0) {
+        return alert('กรุณากรอกชื่ออาหารและแคลอรี่ให้ครบถ้วนครับ');
+      }
+
+      const data = loadData();
+      const day = getDayLog(data, currentDate);
+      day.foods.push({ id: Date.now(), meal, name, cal, pro, carb, fat });
+      saveData(data);
+
+      // Reset inputs
+      document.getElementById('foodName').value = '';
+      document.getElementById('foodCal').value = '';
+      document.getElementById('foodPro').value = '';
+      document.getElementById('foodCarb').value = '';
+      document.getElementById('foodFat').value = '';
+
+      renderAll();
+    }
+
+    function deleteFood(id) {
+      const data = loadData();
+      const day = getDayLog(data, currentDate);
+      day.foods = day.foods.filter(f => f.id !== id);
+      saveData(data);
+      renderAll();
+    }
+
+    function renderAll() {
+      const data = loadData();
+      const goals = data.goals || DEFAULT_GOALS;
+      const day = getDayLog(data, currentDate);
+
+      let totalCal = 0, totalPro = 0, totalCarb = 0, totalFat = 0;
+      day.foods.forEach(f => {
+        totalCal += f.cal;
+        totalPro += f.pro;
+        totalCarb += f.carb;
+        totalFat += f.fat;
+      });
+
+      // Update Dashboard Numbers
+      document.getElementById('calConsumed').textContent = Math.round(totalCal).toLocaleString();
+      document.getElementById('calTargetDisplay').textContent = goals.cal.toLocaleString();
+      document.getElementById('calGoalSummary').textContent = goals.cal.toLocaleString();
+
+      const remaining = Math.round(goals.cal - totalCal);
+      const remEl = document.getElementById('calRemainingValue');
+      const remLabel = document.getElementById('calRemainingLabel');
+      const ring = document.getElementById('calRing');
+
+      if (remaining >= 0) {
+        remLabel.textContent = 'คงเหลือวันนี้';
+        remEl.textContent = remaining.toLocaleString();
+        remEl.className = 'text-3xl font-bold text-slate-900';
+        ring.setAttribute('stroke', '#10b981');
+      } else {
+        remLabel.textContent = 'เกินเป้าหมาย';
+        remEl.textContent = '+' + Math.abs(remaining).toLocaleString();
+        remEl.className = 'text-3xl font-bold text-rose-600';
+        ring.setAttribute('stroke', '#e11d48');
+      }
+
+      // Ring Dashoffset (circumference = 2 * pi * 74 = 464.95)
+      const pct = Math.min(totalCal / goals.cal, 1);
+      const offset = 464.95 - (pct * 464.95);
+      ring.style.strokeDashoffset = offset;
+
+      // Macros
+      document.getElementById('proVal').textContent = totalPro.toFixed(1);
+      document.getElementById('proTarget').textContent = goals.pro;
+      document.getElementById('proBar').style.width = `${Math.min((totalPro / goals.pro) * 100, 100)}%`;
+
+      document.getElementById('carbVal').textContent = totalCarb.toFixed(1);
+      document.getElementById('carbTarget').textContent = goals.carb;
+      document.getElementById('carbBar').style.width = `${Math.min((totalCarb / goals.carb) * 100, 100)}%`;
+
+      document.getElementById('fatVal').textContent = totalFat.toFixed(1);
+      document.getElementById('fatTarget').textContent = goals.fat;
+      document.getElementById('fatBar').style.width = `${Math.min((totalFat / goals.fat) * 100, 100)}%`;
+
+      renderMeals(day.foods);
+      renderHistoryAndWorkout();
+    }
+
+    function renderMeals(foods) {
+      const container = document.getElementById('mealListContainer');
+      container.innerHTML = '';
+
+      ['meal1', 'meal2', 'snack'].forEach(mealKey => {
+        const items = foods.filter(f => f.meal === mealKey);
+        const mealCal = items.reduce((sum, i) => sum + i.cal, 0);
+        const mealPro = items.reduce((sum, i) => sum + i.pro, 0);
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm';
+
+        let itemsHtml = '';
+        if (items.length === 0) {
+          itemsHtml = `<p class="text-xs text-slate-400 py-2">ยังไม่มีรายการอาหารในมื้อนี้</p>`;
+        } else {
+          itemsHtml = `<div class="divide-y divide-slate-100 mt-2">` + items.map(item => `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p class="text-sm font-medium text-slate-800">${item.name}</p>
+                <p class="text-[11px] text-slate-500">โปรตีน ${item.pro}g • คาร์บ ${item.carb}g • ไขมัน ${item.fat}g</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-sm font-semibold text-slate-700">${Math.round(item.cal)} kcal</span>
+                <button onclick="deleteFood(${item.id})" class="text-slate-300 hover:text-rose-500 text-xs p-1" title="ลบรายการ">✕</button>
+              </div>
+            </div>
+          `).join('') + `</div>`;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="font-semibold text-sm text-slate-800">${MEAL_LABELS[mealKey]}</h3>
+            <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+              ${Math.round(mealCal)} kcal • P ${mealPro.toFixed(1)}g
+            </span>
+          </div>
+          ${itemsHtml}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderHistoryAndWorkout() {
+      const data = loadData();
+      const day = getDayLog(data, currentDate);
+
+      document.getElementById('workoutDateLabel').textContent = currentDate;
+      document.getElementById('weightInput').value = day.weight || '';
+
+      // Render Workout Tags
+      const tagContainer = document.getElementById('workoutTags');
+      tagContainer.innerHTML = WORKOUT_OPTIONS.map(opt => {
+        const active = (day.workouts || []).includes(opt);
+        return `
+          <button onclick="toggleWorkout('${opt}')" class="text-xs px-3 py-1.5 rounded-full border transition ${
+            active ? 'bg-emerald-600 text-white border-emerald-600 font-medium' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'
+          }">
+            ${active ? '✓ ' : '+ '}${opt}
+          </button>
+        `;
+      }).join('');
+
+      // Render 7-Day History
+      const historyList = document.getElementById('historyList');
+      const rows = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(currentDate);
+        d.setDate(d.getDate() - i);
+        const dStr = d.toISOString().split('T')[0];
+        const log = data.logs[dStr] || { foods: [], weight: '', workouts: [] };
+        const cal = log.foods.reduce((s, f) => s + f.cal, 0);
+        const pro = log.foods.reduce((s, f) => s + f.pro, 0);
+
+        rows.push(`
+          <div class="py-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-medium text-slate-800">${dStr}</span>
+              ${log.weight ? `<span class="ml-2 text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">⚖️ ${log.weight} กก.</span>` : ''}
+              ${log.workouts && log.workouts.length ? `<div class="text-[11px] text-emerald-600 mt-0.5">🏋️‍♀️ ${log.workouts.join(', ')}</div>` : ''}
+            </div>
+            <div class="text-right">
+              <div class="font-semibold text-slate-800">${Math.round(cal).toLocaleString()} kcal</div>
+              <div class="text-[11px] text-blue-600">โปรตีน ${pro.toFixed(1)} g</div>
+            </div>
+          </div>
+        `);
+      }
+      historyList.innerHTML = rows.join('');
+    }
+
+    function toggleWorkout(opt) {
+      const data = loadData();
+      const day = getDayLog(data, currentDate);
+      if (!day.workouts) day.workouts = [];
+      if (day.workouts.includes(opt)) {
+        day.workouts = day.workouts.filter(w => w !== opt);
+      } else {
+        day.workouts.push(opt);
+      }
+      saveData(data);
+      renderHistoryAndWorkout();
+    }
+
+    function saveDailyMeta() {
+      const data = loadData();
+      const day = getDayLog(data, currentDate);
+      day.weight = document.getElementById('weightInput').value;
+      saveData(data);
+      renderHistoryAndWorkout();
+      alert('บันทึกน้ำหนักเรียบร้อยครับ');
+    }
+
+    function openSettings() {
+      const data = loadData();
+      const g = data.goals || DEFAULT_GOALS;
+      document.getElementById('setCal').value = g.cal;
+      document.getElementById('setPro').value = g.pro;
+      document.getElementById('setCarb').value = g.carb;
+      document.getElementById('setFat').value = g.fat;
+      openModal('settingsModal');
+    }
+
+    function saveSettings() {
+      const data = loadData();
+      data.goals = {
+        cal: parseInt(document.getElementById('setCal').value) || 1833,
+        pro: parseInt(document.getElementById('setPro').value) || 100,
+        carb: parseInt(document.getElementById('setCarb').value) || 210,
+        fat: parseInt(document.getElementById('setFat').value) || 55
+      };
+      saveData(data);
+      closeModal('settingsModal');
+      renderAll();
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function exportData() {
+      const data = loadData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `recompfit_backup_${currentDate}.json`;
+      a.click();
+    }
+
+    init();
+  </script>
+</body>
+</html>
